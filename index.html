@@ -96,6 +96,8 @@
           <select id="ear-instrument">
             <option value="piano">🎹 Pianoforte</option><option value="guitar">🎸 Chitarra</option><option value="violin">🎻 Violino</option><option value="flute">🪈 Flauto</option><option value="random">🎲 Casuale ogni esercizio</option><option value="ensemble">🎼 Tutti insieme</option>
           </select>
+        </label><label for="ear-sound-engine">Qualità audio
+          <select id="ear-sound-engine"><option value="sample">Campioni reali (consigliato)</option><option value="synth">Sintesi leggera (offline)</option></select>
         </label></div>
         <div class="ear-volume-control"><label for="ear-volume">Volume del suono</label><input type="range" id="ear-volume" min="20" max="100" step="5" value="75"><output id="ear-volume-output" for="ear-volume">75%</output></div><div class="ear-listen"><span aria-hidden="true" style="font-size:34px">🎧</span>
           <span class="ear-status" id="ear-status" aria-live="polite" role="status">Premi Ascolta per sentire le due note.</span>
@@ -108,7 +110,7 @@
           <div class="answer-col"><label for="ear-number">Numero</label><select id="ear-number"><option value="">Scegli…</option><option value="2">Seconda</option><option value="3">Terza</option><option value="4">Quarta</option><option value="5">Quinta</option><option value="6">Sesta</option><option value="7">Settima</option><option value="8">Ottava</option></select></div>
           <div class="answer-col"><label for="ear-quality">Qualità</label><select id="ear-quality"><option value="">Scegli…</option><option value="perfetta">Giusta</option><option value="maggiore">Maggiore</option><option value="minore">Minore</option><option value="aumentata">Aumentata</option><option value="diminuita">Diminuita</option></select></div>
         </div>
-        <p class="ear-disclaimer">I timbri sono sintetizzati dal tuo dispositivo: imitano gli strumenti, non sono registrazioni reali.</p>
+        <p class="ear-disclaimer">I campioni registrati vengono caricati solo quando scegli Ascolta, poi riutilizzati dal browser. In assenza di rete resta disponibile la sintesi locale. <a href="https://github.com/nbrosowsky/tonejs-instruments" target="_blank" rel="noopener noreferrer">Crediti campioni</a>: raccolta di Nicholaus P. Brosowsky (pianoforte, violino e flauto da VSO2; chitarra acustica da University of Iowa), <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>.</p>
         <div class="feedback" id="ear-feedback" role="status" aria-live="polite"></div>
       </div>
       <div class="actions"><button class="primary" type="button" id="ear-check">Controlla risposta</button><button class="secondary" type="button" id="ear-hint">Un aiuto</button><span class="spacer"></span><button class="secondary new-btn" type="button" id="ear-next">Nuovo intervallo ↗</button></div>
@@ -574,7 +576,7 @@ let earInstrument=loadEarInstrument(),earVoice='piano',earQuestion=null,earKey='
 function stopEarSound(){for(const n of earNodes){try{n.stop();}catch(e){}}earNodes=[];}
 function currentEarVoice(){return earInstrument==='random'?choose(EAR_VOICES):earInstrument;}
 function newEarQuestion(){
-  stopEarSound();
+  ++earPlaySerial;stopEarSound();
   const pool=candidatesForIntervals(level).filter(x=>x.semitones>=1&&x.semitones<=12);
   const choices=pool.filter(x=>x.start+'|'+x.end+'|'+x.q!==earKey);
   earQuestion=(choices.length?choose(choices):pool.length?choose(pool):null);
@@ -679,23 +681,115 @@ function earTone(ctx,midi,at,duration,voice,ensemble){
   const last=noteOsc[noteOsc.length-1];
   if(last)last.addEventListener('ended',()=>{try{active.disconnect();}catch(e){}},{once:true});
 }
+
+/* Campioni autentici con attribuzione CC BY 3.0: tonejs-instruments, fonte
+   https://github.com/nbrosowsky/tonejs-instruments, provenienze sample-source-info.txt.
+   Fetch da CDN solo al tocco, con cache browser + fallback sintetico. */
+const SAMPLE_CDN='https://cdn.jsdelivr.net/gh/nbrosowsky/tonejs-instruments@622c2f1c32c8cfce4158ddc3eb26e518ddef37e5/samples/';
+const SAMPLE_BANK={
+  piano:[[60,'C4'],[67,'G4'],[72,'C5'],[79,'G5']],
+  guitar:[[48,'C3'],[55,'G3'],[60,'C4'],[67,'G4'],[74,'D5']],
+  violin:[[60,'C4'],[67,'G4'],[72,'C5'],[79,'G5']],
+  flute:[[60,'C4'],[69,'A4'],[72,'C5'],[81,'A5']]
+};
+const SAMPLE_FOLDER={piano:'piano',guitar:'guitar-acoustic',violin:'violin',flute:'flute'};
+const sampleBuffers=new Map();
+const pendingSamples=new Map();
+let earEngine=loadEarEngine(),earPlaySerial=0;
+function loadEarEngine(){
+  try{return localStorage.getItem('palestra-ear-engine-v1')==='synth'?'synth':'sample';}
+  catch(e){return 'sample';}
+}
+function closestSample(voice,midi){
+  // La chitarra resta nella sua tessitura naturale; l'ampiezza resta invariata.
+  const anchors=SAMPLE_BANK[voice];
+  return anchors.reduce((best,item)=>Math.abs(item[0]-midi)<Math.abs(best[0]-midi)?item:best,anchors[0]);
+}
+async function fetchSample(ctx,voice,midi){
+  const anchor=closestSample(voice,midi);
+  const key=voice+':'+anchor[1];
+  if(sampleBuffers.has(key))return {buffer:sampleBuffers.get(key),midi:anchor[0]};
+  if(!pendingSamples.has(key)){
+    const address=SAMPLE_CDN+SAMPLE_FOLDER[voice]+'/'+anchor[1]+'.mp3';
+    const task=(async()=>{
+      const response=await fetch(address,{mode:'cors',cache:'force-cache'});
+      if(!response.ok)throw Error('Campione non disponibile: HTTP '+response.status);
+      const bytes=await response.arrayBuffer();
+      const decoded=await ctx.decodeAudioData(bytes);
+      sampleBuffers.set(key,decoded);
+      return decoded;
+    })();
+    pendingSamples.set(key,task);
+    task.then(()=>pendingSamples.delete(key),()=>pendingSamples.delete(key));
+  }
+  return {buffer:await pendingSamples.get(key),midi:anchor[0]};
+}
+function playRecordedSample(ctx,note,at,duration,voice,recording,ensemble){
+  initEarMaster(ctx);
+  const src=ctx.createBufferSource(),amp=ctx.createGain();
+  src.buffer=recording.buffer;
+  src.playbackRate.setValueAtTime(Math.pow(2,(note-recording.midi)/12),at);
+  const level=ensemble?.19:.60;
+  amp.gain.setValueAtTime(.00001,at);
+  amp.gain.linearRampToValueAtTime(level,at+.009);
+  amp.gain.setValueAtTime(level*.92,at+Math.min(duration*.68,.44));
+  amp.gain.exponentialRampToValueAtTime(.00001,at+duration);
+  src.connect(amp);amp.connect(earMaster);
+  src.onended=()=>{try{src.disconnect();amp.disconnect();}catch(e){}};
+  src.start(at);
+  src.stop(at+duration+.04);
+  earNodes.push(src);
+}
+
+
 async function playEar(){
   if(!earQuestion)return;
   const Context=window.AudioContext||window.webkitAudioContext;
   if(!Context){feedback('ear-feedback','error','Audio non disponibile','Il browser non supporta Web Audio.');return;}
+  const serial=++earPlaySerial;
   try{
+    // Avvia subito il contesto sul gesto dell'utente; Safari lo richiede.
     if(!earContext)earContext=new Context();
     await earContext.resume();
     stopEarSound();
-    const parsed=noteParse(earQuestion.start);if(!parsed)throw Error('Nota sconosciuta');
-    const first=60+parsed.pitch,at=earContext.currentTime+.07;
+    const parsed=noteParse(earQuestion.start);
+    if(!parsed)throw Error('Nota sconosciuta');
     const voices=earVoice==='ensemble'?EAR_VOICES:[earVoice];
-    for(const voice of voices){
-      earTone(earContext,first,at,.68,voice,voices.length>1);
-      earTone(earContext,first+earQuestion.semitones,at+.88,.72,voice,voices.length>1);
+    // La chitarra viene portata un'ottava in basso per mantenerne il timbro naturale.
+    const notes=voices.map(voice=>{
+      const first=(voice==='guitar'?48:60)+parsed.pitch;
+      return {voice,first,second:first+earQuestion.semitones};
+    });
+    let samplePairs=null;
+    if(earEngine==='sample'){
+      $('ear-status').textContent='Caricamento dei campioni reali… (solo al primo ascolto)';
+      // Se una sorgente esterna non è raggiungibile, passa alla sintesi senza bloccare il quiz.
+      samplePairs=await Promise.all(notes.map(async item=>{
+        try{
+          const pair=await Promise.all([fetchSample(earContext,item.voice,item.first),fetchSample(earContext,item.voice,item.second)]);
+          return pair;
+        }catch(e){return null;}
+      }));
+      if(serial!==earPlaySerial)return;
     }
-    $('ear-status').textContent='Suono: '+EAR_NAMES[earVoice]+'. Puoi riascoltare.';
-  }catch(e){feedback('ear-feedback','error','Suono non riprodotto','Tocca nuovamente Ascolta e verifica il volume del telefono.');}
+    const at=earContext.currentTime+.08;
+    let synthesized=0;
+    for(let i=0;i<notes.length;i++){
+      const item=notes[i];
+      if(samplePairs&&samplePairs[i]){
+        playRecordedSample(earContext,item.first,at,.73,item.voice,samplePairs[i][0],voices.length>1);
+        playRecordedSample(earContext,item.second,at+.96,.78,item.voice,samplePairs[i][1],voices.length>1);
+      }else{
+        synthesized++;
+        earTone(earContext,item.first,at,.73,item.voice,voices.length>1);
+        earTone(earContext,item.second,at+.96,.78,item.voice,voices.length>1);
+      }
+    }
+    $('ear-status').textContent='Suono: '+EAR_NAMES[earVoice]+'. '+(earEngine==='sample'&&synthesized===0?'Campioni reali.':earEngine==='sample'?'Sintesi di riserva: i campioni non sono raggiungibili.':'Sintesi locale.')+' Puoi riascoltare.';
+  }catch(e){
+    if(serial!==earPlaySerial)return;
+    feedback('ear-feedback','error','Suono non riprodotto','Riprova a toccare Ascolta e verifica il volume del telefono.');
+  }
 }
 function checkEar(){
   if(!earQuestion)return;
@@ -716,8 +810,14 @@ function checkEar(){
     feedback('ear-feedback','success','Esatto! '+(exact?label:entered)+'.',message);
   }else feedback('ear-feedback','error','Risposta corretta: '+label+'.','L’intervallo ascoltato misura '+earQuestion.semitones+' semitoni. Puoi riascoltare e provare a confrontarlo.');
 }
+$('ear-sound-engine').addEventListener('change',e=>{
+  earEngine=e.target.value==='synth'?'synth':'sample';
+  try{localStorage.setItem('palestra-ear-engine-v1',earEngine);}catch(err){}
+  ++earPlaySerial;stopEarSound();$('ear-status').textContent='Modalità audio aggiornata. Tocca Ascolta per sentire l’intervallo.';
+});
 $('ear-instrument').addEventListener('change',e=>{
   earInstrument=e.target.value;earVoice=currentEarVoice();
+  ++earPlaySerial;stopEarSound();
   try{localStorage.setItem('palestra-ear-voice-v1',earInstrument);}catch(err){}
   $('ear-status').textContent='Strumento cambiato. Tocca Ascolta per sentire l’intervallo.';
 });
@@ -735,7 +835,7 @@ function enterMode(m){
   $('tab-intervals').setAttribute('aria-selected',String(m==='intervals'));
   $('tab-ear').setAttribute('aria-selected',String(m==='ear'));
   $('panel-scales').hidden=m!=='scales';$('panel-intervals').hidden=m!=='intervals';$('panel-ear').hidden=m!=='ear';
-  if(m!=='ear')stopEarSound();
+  if(m!=='ear'){++earPlaySerial;stopEarSound();}
   $('exercise-type').textContent=m==='scales'?'Scala '+SCALE_LABELS[activePatternKind()]:m==='ear'?'Ear Training':'Riconosci l’intervallo';
   if(m==='scales'){if(!scale)newScale();}else if(m==='intervals'){if(!interval)newInterval();}else{if(!earQuestion)newEarQuestion();}
 }
@@ -800,7 +900,7 @@ $('keypad').addEventListener('click',e=>{
 $('reset-stats').addEventListener('click',()=>{
   if(confirm('Vuoi davvero azzerare le statistiche?')){stats={attempts:0,correct:0,streak:0};save();}
 });
-initCustomPanel();renderStats();$('notation').value=notation;$('scale-kind').value=scaleKind;$('ear-instrument').value=earInstrument;$('ear-volume').value=String(earVolume);$('ear-volume-output').textContent=earVolume+'%';newScale();$('enharmonic-example').textContent=displayNote('Fa♯')+' e '+displayNote('Sol♭');
+initCustomPanel();renderStats();$('notation').value=notation;$('scale-kind').value=scaleKind;$('ear-instrument').value=earInstrument;$('ear-sound-engine').value=earEngine;$('ear-volume').value=String(earVolume);$('ear-volume-output').textContent=earVolume+'%';newScale();$('enharmonic-example').textContent=displayNote('Fa♯')+' e '+displayNote('Sol♭');
 })();
 </script>
 <script>
