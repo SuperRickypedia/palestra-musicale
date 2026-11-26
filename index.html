@@ -710,14 +710,24 @@ async function fetchSample(ctx,voice,midi){
   const key=voice+':'+anchor[1];
   if(sampleBuffers.has(key))return {buffer:sampleBuffers.get(key),midi:anchor[0]};
   if(!pendingSamples.has(key)){
-    const address=SAMPLE_CDN+SAMPLE_FOLDER[voice]+'/'+anchor[1]+'.mp3';
+    const relative=SAMPLE_FOLDER[voice]+'/'+anchor[1]+'.mp3';
+    const sources=[
+      SAMPLE_CDN+relative,
+      'https://raw.githubusercontent.com/nbrosowsky/tonejs-instruments/622c2f1c32c8cfce4158ddc3eb26e518ddef37e5/samples/'+relative
+    ];
     const task=(async()=>{
-      const response=await fetch(address,{mode:'cors',cache:'force-cache'});
-      if(!response.ok)throw Error('Campione non disponibile: HTTP '+response.status);
-      const bytes=await response.arrayBuffer();
-      const decoded=await ctx.decodeAudioData(bytes);
-      sampleBuffers.set(key,decoded);
-      return decoded;
+      let lastError=null;
+      for(const address of sources){
+        try{
+          const response=await fetch(address,{mode:'cors',cache:'force-cache'});
+          if(!response.ok)throw Error('HTTP '+response.status);
+          const bytes=await response.arrayBuffer();
+          const decoded=await ctx.decodeAudioData(bytes);
+          sampleBuffers.set(key,decoded);
+          return decoded;
+        }catch(error){lastError=error;}
+      }
+      throw lastError||new Error('Nessuna fonte audio raggiungibile');
     })();
     pendingSamples.set(key,task);
     task.then(()=>pendingSamples.delete(key),()=>pendingSamples.delete(key));
