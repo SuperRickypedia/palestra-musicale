@@ -42,8 +42,20 @@ Nella minore naturale, rispetto alla **maggiore parallela** (stessa tonica), ter
 Le tre forme possono anche essere esercitate separatamente. La selezione delle toniche e le alterazioni doppie restano supportate. Gli esercizi sono completamente interattivi e senza tastiera virtuale.
 
 ## Ear Training
+- **Audio campionato**: suoni registrati di pianoforte, chitarra acustica, violino e flauto. I campioni vengono caricati su richiesta dal servizio jsDelivr (origine del progetto `nbrosowsky/tonejs-instruments`) e memorizzati nella cache del browser. Per gli intervalli la frequenza è adattata usando il normale playback rate Web Audio.
+- **Audio sintetico alternativo**: disponibile nel menu dell'Ear Training; viene usato automaticamente se i campioni registrati non sono raggiungibili, anche offline.
 - Intervalli melodici ascoltabili e riascoltabili con numero e qualità da riconoscere; sono accettate tutte le risposte enarmoniche con la stessa distanza in semitoni.
 - Timbri sintetizzati in locale: pianoforte, chitarra, violino e flauto; modalità casuale o ensemble.
 - Volume interno regolabile. Nessun file audio esterno e nessun server necessario.
 
 Tutte le funzionalità sono disponibili all'indirizzo pubblico del sito sopra indicato.
+
+
+## Licenza e provenienza dei campioni
+Le registrazioni sono tratte da [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments), raccolta di **Nicholaus P. Brosowsky**, e sono distribuite secondo **Creative Commons Attribution 3.0 (CC BY 3.0)**: https://creativecommons.org/licenses/by/3.0/.
+
+Fonte originale dei campioni: [sample-source-info.txt](https://github.com/nbrosowsky/tonejs-instruments/blob/master/sample-source-info.txt).
+- Pianoforte, violino e flauto: **Versilian Studios Chamber Orchestra 2 (VSO2)**.
+- Chitarra acustica: **University of Iowa Musical Instrument Samples**.
+
+I campioni vengono scelti, trasposti e riprodotti nel browser; non sono inclusi come file binari nel repository. La loro fornitura tramite CDN richiede una connessione iniziale e può comunicare al gestore CDN l'indirizzo IP dell'utente. La modalità con sintesi locale non richiede campioni esterni.
