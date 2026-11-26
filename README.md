@@ -32,17 +32,17 @@ https://superrickypedia.github.io/palestra-musicale/
 
 La nuova modalità **Minori · percorso completo (3)** guida un blocco di esercizi su un'unica tonica:
 
-1. Identificare la **relativa maggiore** (stessa armatura, terza minore sopra la tonica minore).
-2. Completare la minore **naturale**.
-3. Passare alla **armonica**, alzando la settima rispetto alla naturale.
-4. Passare alla **melodica classica**: alzare sesta e settima in salita e usare la naturale in discesa.
+1. Completare la minore **naturale**.
+2. Rispondere al quiz sulla **relativa maggiore** (stessa armatura, terza minore sopra la tonica minore).
+3. Passare alla **armonica**, alzando la settima rispetto alla naturale, e poi riconoscere la relativa maggiore.
+4. Passare alla **melodica classica**: alzare sesta e settima in salita, usare la naturale in discesa e infine rispondere al quiz sulla relativa maggiore.
 
 Nella minore naturale, rispetto alla **maggiore parallela** (stessa tonica), terza, sesta e settima sono abbassate di un semitono. La relativa maggiore non va confusa con la parallela.
 
 Le tre forme possono anche essere esercitate separatamente. La selezione delle toniche e le alterazioni doppie restano supportate. Gli esercizi sono completamente interattivi e senza tastiera virtuale.
 
 ## Ear Training
-- Intervalli melodici ascoltabili e riascoltabili con numero e qualità da riconoscere.
+- Intervalli melodici ascoltabili e riascoltabili con numero e qualità da riconoscere; sono accettate tutte le risposte enarmoniche con la stessa distanza in semitoni.
 - Timbri sintetizzati in locale: pianoforte, chitarra, violino e flauto; modalità casuale o ensemble.
 - Volume interno regolabile. Nessun file audio esterno e nessun server necessario.
 
